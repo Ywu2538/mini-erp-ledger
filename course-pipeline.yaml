@@ -1,0 +1,47 @@
+schemaVersion: 1
+slug: mini-erp-ledger
+title: 迷你 ERPNext / 芋道 ERP：多仓进销存、不可变库存账本与审批红冲系统
+benchmark: 对标 ERPNext (42k+★) · 芋道 ERP (41k+★)
+repoName: mini-erp-ledger
+ciWorkflow: course-check.yml
+modules:
+  - id: erp-prd
+    stage: planning
+    ciJob: check-01-prd
+    needs: []
+  - id: erp-ui-design
+    stage: design
+    ciJob: check-02a-ui-design
+    needs: [erp-prd]
+  - id: erp-ledger-contract
+    stage: design
+    ciJob: check-02b-contract
+    needs: [erp-prd]
+  - id: erp-be-bootstrap
+    stage: infra
+    ciJob: check-03a-be-boot
+    needs: [erp-ledger-contract]
+  - id: erp-fe-bootstrap
+    stage: infra
+    ciJob: check-03b-fe-boot
+    needs: [erp-ui-design]
+  - id: erp-ledger-engine
+    stage: dev
+    ciJob: check-04a-ledger
+    needs: [erp-be-bootstrap]
+  - id: erp-doc-workflow
+    stage: dev
+    ciJob: check-04b-workflow
+    needs: [erp-be-bootstrap, erp-ledger-engine]
+  - id: erp-console-app
+    stage: dev
+    ciJob: check-04c-console
+    needs: [erp-fe-bootstrap, erp-be-bootstrap]
+  - id: erp-concurrency-audit
+    stage: verify
+    ciJob: check-05-audit
+    needs: [erp-doc-workflow, erp-console-app]
+  - id: erp-docker-release
+    stage: release
+    ciJob: check-06-release
+    needs: [erp-concurrency-audit]

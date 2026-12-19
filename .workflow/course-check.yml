@@ -1,0 +1,75 @@
+version: '1.0'
+name: course-check
+displayName: SuperUnknown Course Pipeline Check (MiniERP Ledger)
+triggers:
+  trigger: auto
+  push:
+    branches:
+      include:
+        - '.*'
+stages:
+  - name: integrity
+    displayName: Integrity
+    strategy: naturally
+    steps:
+      - step: build@nodejs
+        name: verify-integrity
+        displayName: verify-integrity
+        nodeVersion: 22.14.0
+        commands:
+          - test -f .su-verify && tr -d '[:space:]' < .su-verify | grep -Eq '^SU-[2-9A-HJ-NP-Z]{6}$'
+          - node checks/verify.mjs --check-integrity
+  - name: checks
+    displayName: Module Checks
+    strategy: naturally
+    steps:
+      - step: build@nodejs
+        name: check-01-prd
+        displayName: check-01-prd
+        nodeVersion: 22.14.0
+        commands: [node checks/verify.mjs erp-prd]
+      - step: build@nodejs
+        name: check-02a-ui-design
+        displayName: check-02a-ui-design
+        nodeVersion: 22.14.0
+        commands: [node checks/verify.mjs erp-ui-design]
+      - step: build@nodejs
+        name: check-02b-contract
+        displayName: check-02b-contract
+        nodeVersion: 22.14.0
+        commands: [node checks/verify.mjs erp-ledger-contract]
+      - step: build@nodejs
+        name: check-03a-be-boot
+        displayName: check-03a-be-boot
+        nodeVersion: 22.14.0
+        commands: [node checks/verify.mjs erp-be-bootstrap]
+      - step: build@nodejs
+        name: check-03b-fe-boot
+        displayName: check-03b-fe-boot
+        nodeVersion: 22.14.0
+        commands: [node checks/verify.mjs erp-fe-bootstrap]
+      - step: build@nodejs
+        name: check-04a-ledger
+        displayName: check-04a-ledger
+        nodeVersion: 22.14.0
+        commands: [node checks/verify.mjs erp-ledger-engine]
+      - step: build@nodejs
+        name: check-04b-workflow
+        displayName: check-04b-workflow
+        nodeVersion: 22.14.0
+        commands: [node checks/verify.mjs erp-doc-workflow]
+      - step: build@nodejs
+        name: check-04c-console
+        displayName: check-04c-console
+        nodeVersion: 22.14.0
+        commands: [node checks/verify.mjs erp-console-app]
+      - step: build@nodejs
+        name: check-05-audit
+        displayName: check-05-audit
+        nodeVersion: 22.14.0
+        commands: [node checks/verify.mjs erp-concurrency-audit]
+      - step: build@nodejs
+        name: check-06-release
+        displayName: check-06-release
+        nodeVersion: 22.14.0
+        commands: [node checks/verify.mjs erp-docker-release]

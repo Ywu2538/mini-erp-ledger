@@ -1,0 +1,18 @@
+{
+  "name": "mini-erp-ledger",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "SuperUnknown Course Pipeline #3 — Mini ERPNext / Yudao ERP: Multi-Warehouse Inventory, Immutable Stock Ledger, Reversal & Concurrency Anti-Oversell",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "verify": "node checks/verify.mjs",
+    "verify:all": "node checks/verify.mjs --all",
+    "verify:integrity": "node checks/verify.mjs --check-integrity",
+    "test:security": "node --test tests/erp-concurrency-security.test.mjs",
+    "eval:audit": "node eval/run-audit.mjs"
+  }
+}

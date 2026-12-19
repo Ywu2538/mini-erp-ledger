@@ -1,0 +1,131 @@
+name: SuperUnknown Course Pipeline Check (MiniERP Ledger)
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify-integrity:
+    name: verify-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify learner .su-verify code format
+        run: |
+          if [ ! -f .su-verify ]; then
+            echo "::error::Missing .su-verify file in repository root. Copy your verify code from SuperUnknown Course Pipeline."
+            exit 1
+          fi
+          CODE=$(tr -d '[:space:]' < .su-verify)
+          if ! echo "$CODE" | grep -Eq '^SU-[2-9A-HJ-NP-Z]{6}$'; then
+            echo "::error::Invalid .su-verify code format: $CODE"
+            exit 1
+          fi
+          echo "Verified .su-verify format: $CODE"
+      - name: Verify checks/ anti-tamper manifest
+        run: node checks/verify.mjs --check-integrity
+
+  check-01-prd:
+    name: check-01-prd
+    needs: verify-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node checks/verify.mjs erp-prd
+
+  check-02a-ui-design:
+    name: check-02a-ui-design
+    needs: verify-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node checks/verify.mjs erp-ui-design
+
+  check-02b-contract:
+    name: check-02b-contract
+    needs: verify-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node checks/verify.mjs erp-ledger-contract
+
+  check-03a-be-boot:
+    name: check-03a-be-boot
+    needs: verify-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node checks/verify.mjs erp-be-bootstrap
+
+  check-03b-fe-boot:
+    name: check-03b-fe-boot
+    needs: verify-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node checks/verify.mjs erp-fe-bootstrap
+
+  check-04a-ledger:
+    name: check-04a-ledger
+    needs: verify-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node checks/verify.mjs erp-ledger-engine
+
+  check-04b-workflow:
+    name: check-04b-workflow
+    needs: verify-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node checks/verify.mjs erp-doc-workflow
+
+  check-04c-console:
+    name: check-04c-console
+    needs: verify-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node checks/verify.mjs erp-console-app
+
+  check-05-audit:
+    name: check-05-audit
+    needs: verify-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node checks/verify.mjs erp-concurrency-audit
+
+  check-06-release:
+    name: check-06-release
+    needs: verify-integrity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node checks/verify.mjs erp-docker-release

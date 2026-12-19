@@ -1,0 +1,1 @@
+-- TODO (erp-ledger-contract step 3): 建模 warehouses, skus, stock_balances, stock_ledger_entries, stock_documents, audit_logs

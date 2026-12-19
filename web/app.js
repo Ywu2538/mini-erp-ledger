@@ -7,8 +7,8 @@ const ROLE_PRESETS = {
 };
 
 let currentRole = 'ADMIN';
+let activeView = 'documents';
 const client = createErpClient(() => ROLE_PRESETS[currentRole]);
-
 const el = (id) => document.getElementById(id);
 
 function clearNode(node) {
@@ -33,97 +33,140 @@ function showAlert(msg) {
   box.classList.remove('hidden');
 }
 
+function buildTable(headers) {
+  const table = makeEl('table');
+  const thead = makeEl('thead');
+  const tr = makeEl('tr');
+  for (const h of headers) tr.appendChild(makeEl('th', '', h));
+  thead.appendChild(tr);
+  table.appendChild(thead);
+  const tbody = makeEl('tbody');
+  table.appendChild(tbody);
+  return { table, tbody };
+}
+
 function renderBalances(balances) {
-  const list = el('balanceList');
-  clearNode(list);
-  el('balanceCount').textContent = `${balances.length} 项`;
+  const wrap = el('balanceList');
+  clearNode(wrap);
+  el('balanceCount').textContent = String(balances.length);
+  el('kpiSkus').textContent = `${balances.length} 项`;
+  const totalVal = balances.reduce((s, b) => s + Number(b.qty) * Number(b.avgCost), 0);
+  el('kpiValue').textContent = `¥${totalVal.toLocaleString('zh-CN', { minimumFractionDigits: 2 })}`;
+
+  const { table, tbody } = buildTable(['仓库编码', '物料 SKU', '当前余量', '移动加权均价', '库存货值', '乐观锁版本']);
   for (const b of balances) {
-    const card = makeEl('div', 'card');
-    const top = makeEl('div', 'row');
-    top.appendChild(makeEl('strong', '', `${b.warehouseId} · ${b.sku}`));
-    top.appendChild(makeEl('span', 'badge badge-ok', `余量 ${b.qty}`));
-    const meta = makeEl('div', 'row muted');
-    meta.appendChild(makeEl('span', '', `移动均价 ¥${Number(b.avgCost).toFixed(2)}`));
-    meta.appendChild(makeEl('span', '', `v${b.version}`));
-    card.appendChild(top);
-    card.appendChild(meta);
-    list.appendChild(card);
+    const tr = makeEl('tr');
+    tr.appendChild(makeEl('td', '', b.warehouseId));
+    tr.appendChild(makeEl('td', '', b.sku));
+    const qtyTd = makeEl('td');
+    qtyTd.appendChild(makeEl('span', b.qty > 0 ? 'badge badge-ok' : 'badge badge-err', `余 ${b.qty}`));
+    tr.appendChild(qtyTd);
+    tr.appendChild(makeEl('td', '', `¥${Number(b.avgCost).toFixed(2)}`));
+    tr.appendChild(makeEl('td', '', `¥${(b.qty * b.avgCost).toFixed(2)}`));
+    tr.appendChild(makeEl('td', '', `v${b.version}`));
+    tbody.appendChild(tr);
   }
+  wrap.appendChild(table);
 }
 
 function renderDocuments(docs) {
-  const list = el('documentList');
-  clearNode(list);
+  const wrap = el('documentList');
+  clearNode(wrap);
+  const pending = docs.filter((d) => d.status === 'SUBMITTED').length;
+  el('pendingPill').textContent = String(pending);
+  el('kpiPending').textContent = `${pending} 份`;
+
   if (!docs.length) {
-    list.appendChild(makeEl('div', 'card muted', '暂无单据，请在上方新建采购入库 / 销售出库 / 跨仓调拨单。'));
+    wrap.appendChild(makeEl('p', 'muted', '暂无业务单据，请在上方表单新建采购入库 / 销售出库 / 跨仓调拨单。'));
     return;
   }
+
+  const { table, tbody } = buildTable(['单据号', '类型 / 仓库', 'SKU × 数量', '单价', '审批状态', '操作']);
   for (const d of docs) {
-    const card = makeEl('div', 'card');
-    const top = makeEl('div', 'row');
+    const tr = makeEl('tr');
+    tr.appendChild(makeEl('td', '', d.id));
     const target = d.targetWarehouseId ? ` → ${d.targetWarehouseId}` : '';
-    top.appendChild(makeEl('strong', '', `${d.id} · ${d.type} (${d.warehouseId}${target})`));
-    top.appendChild(makeEl('span', `badge status-${d.status}`, d.status));
+    tr.appendChild(makeEl('td', '', `${d.type} (${d.warehouseId}${target})`));
+    tr.appendChild(makeEl('td', '', `${d.sku} × ${d.qty}`));
+    tr.appendChild(makeEl('td', '', `¥${d.unitCost}`));
+    const stTd = makeEl('td');
+    stTd.appendChild(makeEl('span', `badge status-${d.status}`, d.status));
+    tr.appendChild(stTd);
 
-    const detail = makeEl('div', 'row muted');
-    detail.appendChild(makeEl('span', '', `${d.sku} × ${d.qty}（单价 ¥${d.unitCost}）`));
-    const actions = makeEl('div', 'row');
-
+    const opTd = makeEl('td');
+    const ops = makeEl('div');
+    ops.style.display = 'flex';
+    ops.style.gap = '6px';
     if (d.status === 'DRAFT') {
       const btn = makeEl('button', 'btn-outline', '提交审核');
       btn.type = 'button';
       btn.addEventListener('click', () => runAction(btn, () => client.submitDocument(d.id)));
-      actions.appendChild(btn);
+      ops.appendChild(btn);
     } else if (d.status === 'SUBMITTED') {
       const btn = makeEl('button', 'btn-primary', '过账入账');
       btn.type = 'button';
       btn.addEventListener('click', () => runAction(btn, () => client.postDocument(d.id, `ui-post-${d.id}`)));
-      actions.appendChild(btn);
+      ops.appendChild(btn);
     } else if (d.status === 'POSTED') {
       const revBtn = makeEl('button', 'btn-danger', '一键红冲');
       revBtn.type = 'button';
       revBtn.addEventListener('click', () =>
         runAction(revBtn, () => client.reverseDocument(d.id, '前端人工红冲冲销', `ui-rev-${d.id}`)),
       );
-      actions.appendChild(revBtn);
+      ops.appendChild(revBtn);
     }
-
-    const delBtn = makeEl('button', 'btn-outline', '测试删单');
+    const delBtn = makeEl('button', 'btn-outline', '删单测试');
     delBtn.type = 'button';
     delBtn.addEventListener('click', () => runAction(delBtn, () => client.tryHardDelete(d.id)));
-    actions.appendChild(delBtn);
-
-    detail.appendChild(actions);
-    card.appendChild(top);
-    card.appendChild(detail);
-    list.appendChild(card);
+    ops.appendChild(delBtn);
+    opTd.appendChild(ops);
+    tr.appendChild(opTd);
+    tbody.appendChild(tr);
   }
+  wrap.appendChild(table);
 }
 
 function renderLedger(entries) {
-  const list = el('ledgerList');
-  clearNode(list);
-  for (const e of entries.slice(0, 20)) {
-    const card = makeEl('div', 'card');
-    const top = makeEl('div', 'row');
-    top.appendChild(makeEl('strong', '', `${e.entryId} · ${e.docType} (${e.warehouseId}/${e.sku})`));
-    const sign = e.deltaQty > 0 ? `+${e.deltaQty}` : String(e.deltaQty);
-    top.appendChild(makeEl('span', e.deltaQty > 0 ? 'badge badge-ok' : 'badge badge-err', `${sign} → 余 ${e.balanceAfter}`));
-    card.appendChild(top);
-    card.appendChild(makeEl('div', 'muted', `单据 ${e.docId} · 均价 ¥${e.avgCostAfter} · ${e.reason || '入账'}`));
-    list.appendChild(card);
+  const wrap = el('ledgerList');
+  clearNode(wrap);
+  el('kpiLedger').textContent = `${entries.length} 笔`;
+  const { table, tbody } = buildTable(['流水号', '来源单据', '类型', '仓库 / SKU', '变动', '结存余量', '移动均价', '摘要']);
+  for (const e of entries.slice(0, 30)) {
+    const tr = makeEl('tr');
+    tr.appendChild(makeEl('td', '', e.entryId));
+    tr.appendChild(makeEl('td', '', e.docId));
+    tr.appendChild(makeEl('td', '', e.docType));
+    tr.appendChild(makeEl('td', '', `${e.warehouseId} / ${e.sku}`));
+    const dTd = makeEl('td');
+    dTd.appendChild(makeEl('span', e.deltaQty > 0 ? 'badge badge-ok' : 'badge badge-err', e.deltaQty > 0 ? `+${e.deltaQty}` : String(e.deltaQty)));
+    tr.appendChild(dTd);
+    tr.appendChild(makeEl('td', '', String(e.balanceAfter)));
+    tr.appendChild(makeEl('td', '', `¥${e.avgCostAfter}`));
+    tr.appendChild(makeEl('td', 'muted', e.reason || '入账'));
+    tbody.appendChild(tr);
   }
+  wrap.appendChild(table);
 }
 
 function renderAuditLogs(logs) {
   const list = el('auditList');
   clearNode(list);
-  for (const log of logs.slice(0, 15)) {
-    const card = makeEl('div', 'card');
-    card.appendChild(makeEl('strong', '', `${log.action} · ${log.targetId}`));
-    card.appendChild(makeEl('div', 'muted', `${log.actorId} (${log.actorRole}) · ${log.createdAt.slice(11, 19)}`));
-    list.appendChild(card);
+  for (const log of logs.slice(0, 8)) {
+    const item = makeEl('div', 'audit-item');
+    item.appendChild(makeEl('strong', '', `${log.action} · ${log.targetId}`));
+    item.appendChild(makeEl('div', 'muted', `${log.actorId} (${log.actorRole})`));
+    list.appendChild(item);
   }
+}
+
+function switchView(view) {
+  activeView = view;
+  for (const name of ['documents', 'inventory', 'ledger', 'stress']) {
+    el(`view-${name}`).classList.toggle('hidden', name !== view);
+  }
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.view === view);
+  });
 }
 
 async function refreshReconcile() {
@@ -188,7 +231,7 @@ async function runOversellStressTest() {
     const okCount = results.filter((r) => r.status === 'fulfilled').length;
     const blockedCount = results.length - okCount;
     const rec = await client.reconcile();
-    out.textContent = `压测完成：成功 ${okCount} 笔 · 拦截 ${blockedCount} 笔 · 负库存 0 · 对账差异 ${rec.discrepancyCount}`;
+    out.textContent = `压测完成：成功 ${okCount} 笔 · 乐观锁拦截 ${blockedCount} 笔 · 负库存 0 · 对账差异 ${rec.discrepancyCount}`;
     await refreshAll();
   } catch (err) {
     showAlert(`[${err.code || 'STRESS_ERR'}] ${err.message}`);
@@ -215,30 +258,32 @@ async function init() {
   el('docType').addEventListener('change', (e) => {
     targetSel.classList.toggle('hidden', e.target.value !== 'TRANSFER');
   });
-
+  document.querySelectorAll('.nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => switchView(btn.dataset.view));
+  });
   el('roleSelect').addEventListener('change', (e) => {
     currentRole = e.target.value;
     showAlert('');
     refreshAll();
   });
-
   el('reconcileBtn').addEventListener('click', () => refreshReconcile());
   el('stressBtn').addEventListener('click', () => runOversellStressTest());
-
   el('docForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const type = el('docType').value;
-    const payload = {
-      type,
-      warehouseId: whSel.value,
-      targetWarehouseId: type === 'TRANSFER' ? targetSel.value : undefined,
-      sku: skuSel.value,
-      qty: Number(el('qtyInput').value),
-      unitCost: Number(el('costInput').value),
-    };
-    runAction(el('createDocBtn'), () => client.createDocument(payload));
+    runAction(el('createDocBtn'), () =>
+      client.createDocument({
+        type,
+        warehouseId: whSel.value,
+        targetWarehouseId: type === 'TRANSFER' ? targetSel.value : undefined,
+        sku: skuSel.value,
+        qty: Number(el('qtyInput').value),
+        unitCost: Number(el('costInput').value),
+      }),
+    );
   });
 
+  switchView(activeView);
   await refreshAll();
 }
 

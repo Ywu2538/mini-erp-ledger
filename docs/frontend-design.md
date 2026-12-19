@@ -1,14 +1,14 @@
-# 前端进销存工作台交互原型设计
+# 浅色企业级 ERP 工作台原型设计
 
-## 1. 三栏暗色企业工作台布局
+## 1. 真实企业 B 端布局结构（左侧菜单树 + 顶部 KPI/趋势 + 左筛选/右明细表）
 
 | 区域 | 职责 | 滚动与视口约束 |
 | :--- | :--- | :--- |
-| **顶部状态栏** | 身份切换（ADMIN / 华东仓管员 / 审计员）、账实一键对账徽章（0 差异绿标） | `flex-shrink: 0` 固定不滚动 |
-| **左栏（仓库与实时库存）** | 仓库筛选 + SKU 库存余额卡片（显示数量、`avgCost` 移动均价、版本号 `vN`） | `min-height: 0; overflow-y: auto` 独立滚动 |
-| **中栏（单据审批与不可变流水）** | 上部新建单据表单与待办单据队列（提交/过账/一键红冲），下部 Append-Only 库存流水账表 | `min-height: 0; overflow-y: auto` 独立滚动 |
-| **右栏（并发压测与审计日志）** | 「30 并发抢扣防超卖压测」实时看板（成功/拒单/剩余库存计数）+ 不可变操作审计时间轴 | `min-height: 0; overflow-y: auto` 独立滚动 |
+| **顶部全局工具栏** | 身份切换（ADMIN / 华东仓管员 / 财务审计员）、账实一键对账徽章（0 差异绿标） | `flex-shrink: 0` 固定不滚动 |
+| **左侧业务域导航树（210px）** | 我的待办审批计数 + 进销存单据统计 / 多仓实时库存（Warehouse） / 不可变流水账（Stock Ledger） / 30 并发防超卖压测 | `min-height: 0; overflow-y: auto` 独立滚动 |
+| **主区上部（蓝底横幅 + KPI 卡片）** | 当前可见库存总货值、在管仓库数、待审过账单据数与出入库趋势概览 | 随业务操作实时重算 |
+| **主区下部（高密度单据与库存明细表）** | 支持新建采购/销售/调拨单据、按仓库/状态筛选、行内过账/一键红冲/删单 405 测试、不可变流水表与并发压测台 | `min-height: 0; overflow-y: auto` 独立滚动 |
 
 ## 2. 视口防溢出原则
-- 根容器采用 `height: 100dvh; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr)`，避免整页无限拉长或按钮被截断。
-- 中央区域使用 `grid-template-columns: 280px minmax(0, 1fr) 320px`，小屏（`< 1024px`）自动回退单列流式排版。
+- 根容器采用 `height: 100dvh; overflow: hidden; display: grid; grid-template-rows: auto auto minmax(0, 1fr)`，避免整页无限拉长或表格操作被截断。
+- 主壳层采用 `grid-template-columns: 210px minmax(0, 1fr)`，小屏（`< 1024px`）自动回退单列流式排版。

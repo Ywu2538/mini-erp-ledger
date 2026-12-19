@@ -3,17 +3,17 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>MiniERP Ledger · 多仓进销存与不可变库存账本</title>
+  <title>MiniERP Ledger · 企业级多仓进销存与不可变账本</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <div class="erp-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="dot"></span>
+        <span class="erp-logo">ERP</span>
         <div>
-          <strong>MiniERP Ledger</strong>
-          <small>多仓进销存 · 不可变流水账 · 审批红冲控制台</small>
+          <strong>MiniERP Ledger（多仓进销存与不可变账本）</strong>
+          <small>严禁物理删单 405 · 移动加权成本 · 乐观锁 CAS 零负库存</small>
         </div>
       </div>
       <div class="topbar-actions">
@@ -32,61 +32,87 @@
 
     <div id="alertBanner" class="alert-banner hidden" role="alert"></div>
 
-    <main class="workspace-grid">
-      <section class="panel" aria-label="仓库与实时库存">
-        <div class="panel-head">
-          <h2>多仓实时库存</h2>
-          <span id="balanceCount" class="muted">0 项</span>
-        </div>
-        <div id="balanceList" class="panel-body stack"></div>
-      </section>
+    <div class="erp-body">
+      <aside class="sidebar" aria-label="业务域导航树">
+        <div class="nav-group-title">我的工作台</div>
+        <button class="nav-item active" data-view="documents" type="button">进销存单据统计 <span id="pendingPill" class="pill">0</span></button>
+        <button class="nav-item" data-view="inventory" type="button">多仓实时库存 <span id="balanceCount" class="pill-muted">0</span></button>
+        <button class="nav-item" data-view="ledger" type="button">不可变库存流水账</button>
+        <button class="nav-item" data-view="stress" type="button">30 并发防超卖压测</button>
+        <div class="nav-group-title">不可变操作审计</div>
+        <div id="auditList" class="audit-mini stack"></div>
+      </aside>
 
-      <section class="panel" aria-label="进销存单据与不可变流水">
-        <div class="panel-head">
-          <h2>单据审批与红冲</h2>
-          <span class="muted">DRAFT → SUBMITTED → POSTED → REVERSED</span>
-        </div>
-        <div class="panel-body stack">
-          <form id="docForm" class="doc-form">
-            <select id="docType">
-              <option value="INBOUND">采购入库 (INBOUND)</option>
-              <option value="OUTBOUND">销售出库 (OUTBOUND)</option>
-              <option value="TRANSFER">跨仓调拨 (TRANSFER)</option>
-            </select>
-            <select id="warehouseSelect"></select>
-            <select id="targetWarehouseSelect" class="hidden"></select>
-            <select id="skuSelect"></select>
-            <input id="qtyInput" type="number" min="1" value="5" placeholder="数量" />
-            <input id="costInput" type="number" min="0" step="0.01" value="1280" placeholder="单价" />
-            <button id="createDocBtn" class="btn-primary" type="submit">新建草稿单</button>
-          </form>
-
-          <div class="subhead">业务单据队列（禁止删单 · 仅支持红冲）</div>
-          <div id="documentList" class="stack"></div>
-
-          <div class="subhead">不可变库存流水账（Stock Ledger · Append-Only）</div>
-          <div id="ledgerList" class="stack"></div>
-        </div>
-      </section>
-
-      <section class="panel" aria-label="高并发防超卖压测与审计日志">
-        <div class="panel-head">
-          <h2>并发防超卖 &amp; 审计</h2>
-          <span class="muted">Optimistic Lock</span>
-        </div>
-        <div class="panel-body stack">
-          <div class="stress-card">
-            <h3>30 并发抢扣防超卖实测</h3>
-            <p class="muted">同时发出 30 笔 WH-EAST / SKU-CPU-01 出库请求，验证乐观锁零负库存与对账零差异。</p>
-            <button id="stressBtn" class="btn-accent" type="button">发起 30 并发抢扣</button>
-            <div id="stressResult" class="stress-result muted">点击上方按钮立即运行并发压测</div>
+      <main class="main-canvas">
+        <div class="hero-banner">
+          <div>
+            <h1>多仓进销存统计与不可变库存账本</h1>
+            <p>DRAFT → SUBMITTED → POSTED → REVERSED · 全量流水可 100% 复算对账</p>
           </div>
-
-          <div class="subhead">不可变操作审计日志</div>
-          <div id="auditList" class="stack"></div>
+          <span class="hero-tag">Stock Ledger v1</span>
         </div>
-      </section>
-    </main>
+
+        <section class="kpi-row" aria-label="经营核心指标">
+          <div class="kpi-card"><span class="muted">当前可见库存总货值</span><strong id="kpiValue" class="kpi-blue">¥0.00</strong></div>
+          <div class="kpi-card"><span class="muted">可见仓库 / SKU</span><strong id="kpiSkus">0 项</strong></div>
+          <div class="kpi-card"><span class="muted">待审过账单据</span><strong id="kpiPending" class="kpi-amber">0 份</strong></div>
+          <div class="kpi-card"><span class="muted">不可变流水笔数</span><strong id="kpiLedger">0 笔</strong></div>
+        </section>
+
+        <section id="view-documents" class="panel">
+          <div class="panel-head">
+            <h2>新建单据与审批红冲明细表</h2>
+            <span class="muted">行内支持提交、过账、一键红冲与 405 删单红线测试</span>
+          </div>
+          <div class="panel-body stack">
+            <form id="docForm" class="doc-form">
+              <select id="docType">
+                <option value="INBOUND">采购入库 (INBOUND)</option>
+                <option value="OUTBOUND">销售出库 (OUTBOUND)</option>
+                <option value="TRANSFER">跨仓调拨 (TRANSFER)</option>
+              </select>
+              <select id="warehouseSelect"></select>
+              <select id="targetWarehouseSelect" class="hidden"></select>
+              <select id="skuSelect"></select>
+              <input id="qtyInput" type="number" min="1" value="5" placeholder="数量" />
+              <input id="costInput" type="number" min="0" step="0.01" value="1280" placeholder="单价" />
+              <button id="createDocBtn" class="btn-primary" type="submit">+ 新建草稿单</button>
+            </form>
+            <div id="documentList" class="table-wrap"></div>
+          </div>
+        </section>
+
+        <section id="view-inventory" class="panel hidden">
+          <div class="panel-head">
+            <h2>多仓实时库存余额（移动加权均价 &amp; 乐观锁版本）</h2>
+            <span class="muted">按当前 RBAC 仓库白名单过滤</span>
+          </div>
+          <div id="balanceList" class="panel-body table-wrap"></div>
+        </section>
+
+        <section id="view-ledger" class="panel hidden">
+          <div class="panel-head">
+            <h2>不可变库存流水账（Stock Ledger · Append-Only）</h2>
+            <span class="muted">永不物理删除 · 复算对账唯一事实源</span>
+          </div>
+          <div id="ledgerList" class="panel-body table-wrap"></div>
+        </section>
+
+        <section id="view-stress" class="panel hidden">
+          <div class="panel-head">
+            <h2>30 并发抢扣防超卖压测台（Optimistic Lock CAS）</h2>
+            <span class="muted">WH-EAST / SKU-CPU-01</span>
+          </div>
+          <div class="panel-body">
+            <div class="stress-card">
+              <p>同时并发发出 30 笔 WH-EAST / SKU-CPU-01 出库过账，验证乐观锁精准刹停在 0，绝不出现负库存与账实差异。</p>
+              <button id="stressBtn" class="btn-primary" type="button">立即发起 30 并发抢扣</button>
+              <div id="stressResult" class="stress-result muted">点击上方按钮立即运行 30 并发压测</div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
   </div>
   <script type="module" src="/app.js"></script>
 </body>

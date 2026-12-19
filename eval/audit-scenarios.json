@@ -1,3 +1,16 @@
 {
-  "scenarios": []
+  "scenarios": [
+    { "id": "S01", "kind": "costing", "name": "加权平均成本入库重算", "currentQty": 10, "currentAvg": 100, "delta": 10, "unitCost": 200, "expectedAvg": 150 },
+    { "id": "S02", "kind": "costing", "name": "出库不改变加权均价", "currentQty": 20, "currentAvg": 150, "delta": -8, "unitCost": 0, "expectedAvg": 150 },
+    { "id": "S03", "kind": "costing", "name": "清零库存均价归零防NaN", "currentQty": 5, "currentAvg": 180, "delta": -5, "unitCost": 0, "expectedAvg": 0 },
+    { "id": "S04", "kind": "costing", "name": "小额小数精度保留2位", "currentQty": 3, "currentAvg": 100, "delta": 2, "unitCost": 133.33, "expectedAvg": 113.33 },
+    { "id": "S05", "kind": "workflow", "name": "采购入库全流程过账与对账", "action": "inbound_post", "expectedOk": true },
+    { "id": "S06", "kind": "workflow", "name": "销售出库与一键红冲恢复库存", "action": "outbound_reverse", "expectedOk": true },
+    { "id": "S07", "kind": "workflow", "name": "跨仓调拨总库存守恒", "action": "transfer_conserve", "expectedOk": true },
+    { "id": "S08", "kind": "workflow", "name": "禁止重复红冲同一单据", "action": "double_reverse_block", "expectedOk": true },
+    { "id": "S09", "kind": "workflow", "name": "幂等键防重不双扣", "action": "idempotent_post", "expectedOk": true },
+    { "id": "S10", "kind": "security", "name": "乐观锁旧版本号拒单", "action": "version_conflict", "expectedOk": true },
+    { "id": "S11", "kind": "security", "name": "华东仓管员越权操作华北仓拦截403", "action": "rbac_cross_warehouse", "expectedOk": true },
+    { "id": "S12", "kind": "security", "name": "审计员写操作拦截403", "action": "rbac_auditor_readonly", "expectedOk": true }
+  ]
 }

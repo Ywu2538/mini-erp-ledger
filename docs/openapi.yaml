@@ -1,1 +1,72 @@
-# TODO (erp-ledger-contract step 2): 补全 OpenAPI 3.1 进销存、红冲与对账接口契约
+openapi: 3.1.0
+info:
+  title: MiniERP Ledger API
+  version: 1.0.0
+  description: Multi-warehouse inventory, immutable stock ledger, document workflow, red-ink reversal, and reconciliation API.
+paths:
+  /api/health:
+    get:
+      summary: Service liveness probe
+      responses:
+        '200': { description: Healthy }
+  /api/me:
+    get:
+      summary: Current RBAC actor context
+      responses:
+        '200': { description: Actor profile }
+  /api/inventory:
+    get:
+      summary: List warehouse stock balances scoped by RBAC
+      responses:
+        '200': { description: Stock balances with moving average cost and version }
+  /api/ledger:
+    get:
+      summary: List append-only immutable stock ledger entries
+      responses:
+        '200': { description: Stock ledger entries }
+  /api/reconcile:
+    get:
+      summary: Replay immutable ledger from zero and verify balance consistency
+      responses:
+        '200': { description: Reconciliation report (discrepancyCount = 0) }
+  /api/documents:
+    get:
+      summary: List stock documents
+      responses:
+        '200': { description: Document list }
+    post:
+      summary: Create DRAFT stock document (INBOUND / OUTBOUND / TRANSFER)
+      responses:
+        '201': { description: Created draft document }
+        '403': { description: Warehouse RBAC denied }
+  /api/documents/{id}:
+    delete:
+      summary: Hard delete forbidden by ERP audit rule
+      responses:
+        '405': { description: HARD_DELETE_FORBIDDEN — use /reverse instead }
+  /api/documents/{id}/submit:
+    post:
+      summary: Transition DRAFT -> SUBMITTED
+      responses:
+        '200': { description: Submitted document }
+  /api/documents/{id}/post:
+    post:
+      summary: Transition SUBMITTED -> POSTED and append immutable stock ledger entries
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: { type: string }
+      responses:
+        '200': { description: Posted document and ledger entries }
+        '409': { description: INSUFFICIENT_STOCK or VERSION_CONFLICT }
+  /api/documents/{id}/reverse:
+    post:
+      summary: Red-ink reversal POSTED -> REVERSED with mirrored ledger entries
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: false
+          schema: { type: string }
+      responses:
+        '200': { description: Reversed document and mirrored reversal entries }

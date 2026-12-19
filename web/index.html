@@ -1,6 +1,93 @@
-<!-- TODO (erp-fe-bootstrap step 1): 搭建三栏进销存工作台 HTML 骨架 -->
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="utf-8" /><title>MiniERP Ledger</title></head>
-<body><main>TODO</main></body>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MiniERP Ledger · 多仓进销存与不可变库存账本</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="erp-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <strong>MiniERP Ledger</strong>
+          <small>多仓进销存 · 不可变流水账 · 审批红冲控制台</small>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <label class="role-switch">
+          <span>当前身份</span>
+          <select id="roleSelect">
+            <option value="ADMIN">ADMIN（全仓管理员）</option>
+            <option value="WAREHOUSE_MANAGER">WAREHOUSE_MANAGER（仅华东仓 WH-EAST）</option>
+            <option value="AUDITOR">AUDITOR（财务审计员 · 只读）</option>
+          </select>
+        </label>
+        <button id="reconcileBtn" class="btn-outline" type="button">账实一键对账</button>
+        <span id="reconcileBadge" class="badge badge-ok">账实一致 · 0 差异</span>
+      </div>
+    </header>
+
+    <div id="alertBanner" class="alert-banner hidden" role="alert"></div>
+
+    <main class="workspace-grid">
+      <section class="panel" aria-label="仓库与实时库存">
+        <div class="panel-head">
+          <h2>多仓实时库存</h2>
+          <span id="balanceCount" class="muted">0 项</span>
+        </div>
+        <div id="balanceList" class="panel-body stack"></div>
+      </section>
+
+      <section class="panel" aria-label="进销存单据与不可变流水">
+        <div class="panel-head">
+          <h2>单据审批与红冲</h2>
+          <span class="muted">DRAFT → SUBMITTED → POSTED → REVERSED</span>
+        </div>
+        <div class="panel-body stack">
+          <form id="docForm" class="doc-form">
+            <select id="docType">
+              <option value="INBOUND">采购入库 (INBOUND)</option>
+              <option value="OUTBOUND">销售出库 (OUTBOUND)</option>
+              <option value="TRANSFER">跨仓调拨 (TRANSFER)</option>
+            </select>
+            <select id="warehouseSelect"></select>
+            <select id="targetWarehouseSelect" class="hidden"></select>
+            <select id="skuSelect"></select>
+            <input id="qtyInput" type="number" min="1" value="5" placeholder="数量" />
+            <input id="costInput" type="number" min="0" step="0.01" value="1280" placeholder="单价" />
+            <button id="createDocBtn" class="btn-primary" type="submit">新建草稿单</button>
+          </form>
+
+          <div class="subhead">业务单据队列（禁止删单 · 仅支持红冲）</div>
+          <div id="documentList" class="stack"></div>
+
+          <div class="subhead">不可变库存流水账（Stock Ledger · Append-Only）</div>
+          <div id="ledgerList" class="stack"></div>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="高并发防超卖压测与审计日志">
+        <div class="panel-head">
+          <h2>并发防超卖 &amp; 审计</h2>
+          <span class="muted">Optimistic Lock</span>
+        </div>
+        <div class="panel-body stack">
+          <div class="stress-card">
+            <h3>30 并发抢扣防超卖实测</h3>
+            <p class="muted">同时发出 30 笔 WH-EAST / SKU-CPU-01 出库请求，验证乐观锁零负库存与对账零差异。</p>
+            <button id="stressBtn" class="btn-accent" type="button">发起 30 并发抢扣</button>
+            <div id="stressResult" class="stress-result muted">点击上方按钮立即运行并发压测</div>
+          </div>
+
+          <div class="subhead">不可变操作审计日志</div>
+          <div id="auditList" class="stack"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="/app.js"></script>
+</body>
 </html>

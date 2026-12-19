@@ -1,1 +1,21 @@
-# TODO (erp-be-bootstrap step 1): 编排 PostgreSQL 17 持久化基建与健康检查
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: mini-erp-postgres
+    environment:
+      POSTGRES_DB: mini_erp
+      POSTGRES_USER: erp
+      POSTGRES_PASSWORD: erp_dev_password
+    ports:
+      - '5433:5432'
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - erp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U erp -d mini_erp']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  erp_pgdata:
